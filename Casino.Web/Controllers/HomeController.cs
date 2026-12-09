@@ -13,7 +13,7 @@ public class HomeController : Controller
     {
         if (User.IsInRole(nameof(UserRole.Admin)))
         {
-            return View("Dashboard/Admin");
+            return View("Dashboard/Admin/Admin");
         }
 
         if (User.IsInRole(nameof(UserRole.Bookmaker)))

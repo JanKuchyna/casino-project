@@ -1,0 +1,27 @@
+@* Komponenta UserOverview: boční panel s detailem uživatele.
+   Obsah plní a panel otevírá/zavírá skript ~/js/admin/userOverview.js (window.userOverview.show / hide). *@
+
+<div class="col-12 col-lg-4 d-none" id="user-overview">
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <span class="fw-semibold">Detail uživatele</span>
+            <button type="button" class="btn-close" data-user-overview-close aria-label="Zavřít"></button>
+        </div>
+        <div class="card-body">
+            <div class="d-flex align-items-center gap-3 mb-3">
+                <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center fw-semibold"
+                     style="width: 48px; height: 48px;" data-field="initials"></div>
+                <div>
+                    <div class="fw-semibold" data-field="name"></div>
+                    <span class="badge" data-field="role"></span>
+                </div>
+            </div>
+            <dl class="mb-0">
+                <dt class="small text-muted">E-mail</dt>
+                <dd data-field="email"></dd>
+                <dt class="small text-muted">Login</dt>
+                <dd class="mb-0"><code data-field="login"></code></dd>
+            </dl>
+        </div>
+    </div>
+</div>

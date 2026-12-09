@@ -1,0 +1,52 @@
+@using Casino.Domain.Enums
+@{
+    ViewData["Title"] = "Admin panel";
+
+    // TODO: dočasná šablonová data, později nahradit daty z aplikační vrstvy.
+    IReadOnlyList<UserTableRowViewModel> users =
+    [
+        new("Jan Novák",       "jan.novak@example.com",       "jnovak",     UserRole.Admin),
+        new("Petra Svobodová", "petra.svobodova@example.com", "psvobodova", UserRole.Bookmaker),
+        new("Martin Dvořák",   "martin.dvorak@example.com",   "mdvorak",    UserRole.Bookmaker),
+        new("Lucie Černá",     "lucie.cerna@example.com",     "lcerna",     UserRole.Customer),
+        new("Tomáš Procházka", "tomas.prochazka@example.com", "tprochazka", UserRole.Customer),
+        new("Eva Kučerová",    "eva.kucerova@example.com",    "ekucerova",  UserRole.Customer),
+    ];
+}
+
+<h1 class="h3 mb-3">Admin panel</h1>
+<p class="text-muted">Přihlášen jako @User.Identity?.Name</p>
+
+<div class="row g-3 align-items-start">
+    <div class="col-12" id="users-table-col">
+        <partial name="~/Views/Home/Dashboard/Admin/_UserTable.cshtml" model="users" />
+    </div>
+
+    <partial name="~/Views/Home/Dashboard/Admin/_UserOverview.cshtml" />
+</div>
+
+@section Scripts {
+    <script src="~/js/admin/userTable.js" asp-append-version="true"></script>
+    <script src="~/js/admin/userOverview.js" asp-append-version="true"></script>
+    <script>
+        // Propojení komponent: výběr v tabulce otevře detail, zavření detailu zruší výběr.
+        (() => {
+            const tableCol = document.getElementById('users-table-col');
+            const setPanelOpen = open => tableCol.classList.toggle('col-lg-8', open);
+
+            userTable.onSelect(user => {
+                if (user) {
+                    userOverview.show(user);
+                    setPanelOpen(true);
+                } else {
+                    userOverview.hide();
+                }
+            });
+
+            userOverview.onHide(() => {
+                userTable.clearSelection();
+                setPanelOpen(false);
+            });
+        })();
+    </script>
+}
