@@ -14,6 +14,14 @@ public class UserReader : IUserReader
         _userManager = userManager;
     }
 
+    public Task<UserListItem?> FindByIdAsync(string id, CancellationToken cancellationToken = default)
+    {
+        return _userManager.Users
+            .Where(u => u.Id == id)
+            .Select(u => new UserListItem(u.Id, u.FirstName, u.LastName, u.Email!, u.Role, u.IsBlocked))
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
     public Task<int> CountAsync(UserFilter filter, CancellationToken cancellationToken = default)
     {
         return ApplyFilter(_userManager.Users, filter).CountAsync(cancellationToken);

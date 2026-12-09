@@ -27,11 +27,6 @@ public class UserRegistrar : IUserRegistrar
         UserRole role,
         CancellationToken cancellationToken = default)
     {
-        if (role == UserRole.Admin)
-        {
-            throw new InvalidOperationException("Admin účet je v systému jen jeden a nelze vytvořit další.");
-        }
-
         var user = new ApplicationUser
         {
             UserName = email,
@@ -48,7 +43,7 @@ public class UserRegistrar : IUserRegistrar
         var result = await _userManager.CreateAsync(user, password);
         if (!result.Succeeded)
         {
-            return UserCreationResult.Failure(result.Errors.Select(Translate).Distinct().ToList());
+            return UserCreationResult.Failure(IdentityErrorTranslator.Translate(result.Errors, _userManager.Options));
         }
 
         _context.Wallets.Add(new Wallet { UserId = user.Id, Balance = 0m });
@@ -59,17 +54,4 @@ public class UserRegistrar : IUserRegistrar
         return UserCreationResult.Success(
             new AuthenticatedUser(user.Id, user.Email!, user.FirstName, user.LastName, user.Role, user.IsBlocked));
     }
-
-    private string Translate(IdentityError error) => error.Code switch
-    {
-        nameof(IdentityErrorDescriber.DuplicateEmail) or nameof(IdentityErrorDescriber.DuplicateUserName)
-            => "Účet s tímto e-mailem už existuje.",
-        nameof(IdentityErrorDescriber.InvalidEmail) or nameof(IdentityErrorDescriber.InvalidUserName)
-            => "Neplatný e-mail.",
-        nameof(IdentityErrorDescriber.PasswordTooShort)
-            => $"Heslo musí mít alespoň {_userManager.Options.Password.RequiredLength} znaky.",
-        nameof(IdentityErrorDescriber.PasswordRequiresDigit)
-            => "Heslo musí obsahovat alespoň jednu číslici.",
-        _ => error.Description
-    };
 }

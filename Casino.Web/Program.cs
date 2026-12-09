@@ -3,6 +3,7 @@ using Casino.Infrastructure;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc.Authorization;
 using Casino.Infrastructure.Data;
+using Casino.Web.Filters;
 using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -22,9 +23,15 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
 builder.Services.AddControllersWithViews(options =>
 {
     options.Filters.Add(new AuthorizeFilter());
+    // Zablokovaný (nebo smazaný) uživatel nesmí volat žádnou akci, i když má platnou cookie.
+    options.Filters.Add<BlockedUserFilter>();
 })
     // Enumy (např. role) v JSON odpovědích jako text ("Admin"), ne jako číslo.
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+
+// Antiforgery token pro fetch požadavky (PUT/DELETE z JS) se posílá v hlavičce –
+// hodnotu dává _Layout do <meta name="csrf-token">, odesílá ji wwwroot/js/shared/request.js.
+builder.Services.AddAntiforgery(options => options.HeaderName = "X-CSRF-TOKEN");
 
 var app = builder.Build();
 

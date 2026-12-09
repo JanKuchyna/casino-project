@@ -16,6 +16,13 @@
                         @loginErrors[0].ErrorMessage
                     </div>
                 }
+                else if (Context.Request.Query["blocked"] == "1")
+                {
+                    @* Sem přesměruje BlockedUserFilter uživatele, kterého admin zablokoval během přihlášení. *@
+                    <div class="alert alert-danger" role="alert">
+                        Váš účet byl zablokován. Byli jste odhlášeni.
+                    </div>
+                }
 
                 <form asp-controller="Account" asp-action="Login" method="post" novalidate>
                     <div class="form-floating mb-3">

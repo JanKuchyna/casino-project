@@ -14,6 +14,7 @@
 //   use(result.data);
 //
 //   await request('/users/123', { method: 'PUT', body: { isBlocked: true } });   // body se pošle jako JSON
+//   (u jiných metod než GET se automaticky přidá antiforgery token z <meta name="csrf-token">)
 window.request = async (url, { method = 'GET', body, headers = {}, signal } = {}) => {
     const defaultMessages = {
         400: 'Neplatný požadavek.',
@@ -29,6 +30,12 @@ window.request = async (url, { method = 'GET', body, headers = {}, signal } = {}
         signal,
         headers: { Accept: 'application/json', ...headers }
     };
+
+    // Měnící požadavky nesou antiforgery token (ASP.NET [ValidateAntiForgeryToken]); token je v <meta> z _Layout.
+    if (!['GET', 'HEAD'].includes(method.toUpperCase())) {
+        const token = document.querySelector('meta[name="csrf-token"]')?.content;
+        if (token) init.headers['X-CSRF-TOKEN'] = token;
+    }
 
     if (body !== undefined) {
         const isRaw = body instanceof FormData || body instanceof URLSearchParams || typeof body === 'string';

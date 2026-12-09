@@ -4,7 +4,8 @@
 //
 // Použití: userTable.onSelect(user => ...) – user je položka z API ({ id, firstName, lastName, email,
 // role, isBlocked }), nebo null, když uživatel klikne znovu na vybraný řádek.
-// userTable.clearSelection() zruší výběr, userTable.reload() znovu načte aktuální stránku.
+// userTable.clearSelection() zruší výběr, userTable.select(id) označí řádek (bez události onSelect),
+// userTable.reload() znovu načte aktuální stránku, userTable.onAdd(() => …) = klik na „Přidat uživatele“.
 // Vyžaduje ~/js/admin/userRoles.js, ~/js/shared/request.js a ~/js/shared/notify.js (oba načtené v _Layout).
 window.userTable = (() => {
     const root = document.getElementById('user-table');
@@ -19,6 +20,7 @@ window.userTable = (() => {
     const pageSizeSelect = root.querySelector('#users-page-size');
 
     const selectListeners = [];
+    const addListeners = [];
     let selectedId = null;
     let page = Math.max(1, parseInt(new URLSearchParams(location.search).get('page')) || 1);
     let pendingRequest = null; // AbortController běžícího požadavku
@@ -215,10 +217,18 @@ window.userTable = (() => {
         if (e.target.form === form && e.target.tagName === 'SELECT') reloadFromFirstPage();
     });
 
+    root.querySelector('[data-users-add]').addEventListener('click', () => addListeners.forEach(fn => fn()));
+
     load();
 
     return {
         onSelect: fn => selectListeners.push(fn),
+        onAdd: fn => addListeners.push(fn),
+        // Označí řádek podle id (např. nově vytvořeného uživatele); projeví se při dalším vykreslení.
+        select: id => {
+            selectedId = id;
+            setActiveRow(tbody.querySelector(`tr[data-id="${CSS.escape(id)}"]`));
+        },
         clearSelection: () => {
             selectedId = null;
             setActiveRow(null);

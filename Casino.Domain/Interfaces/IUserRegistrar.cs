@@ -5,8 +5,7 @@ namespace Casino.Domain.Interfaces;
 
 public interface IUserRegistrar
 {
-    // Vytvoří uživatele s danou rolí (Customer nebo Bookmaker) včetně prázdné peněženky.
-    // Roli Admin vytvořit nelze – admin je v systému jen jeden a zakládá ho seeder.
+    // Vytvoří uživatele s danou rolí (Customer, Bookmaker nebo Admin) včetně prázdné peněženky.
     Task<UserCreationResult> CreateUserAsync(
         string email,
         string password,

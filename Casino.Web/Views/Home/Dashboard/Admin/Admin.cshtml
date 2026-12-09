@@ -37,16 +37,60 @@
                 setPanelOpen(false);
             });
 
-            // TODO: napojit na aplikační vrstvu přes request() (úprava a smazání uživatele),
-            // po úspěchu userOverview.showView() + userTable.reload(). Zatím jen UI.
-            userOverview.onSave((user, changes) => {
-                console.info('[admin] uložit uživatele', user.id, { ...changes, password: changes.password ? '***' : null });
-                notify.warning('Úpravy zatím nejsou napojené na server – nic se neuložilo.');
+            // „Přidat uživatele“ v tabulce → prázdný formulář na místě detailu.
+            userTable.onAdd(() => {
+                userTable.clearSelection();
+                setPanelOpen(true); // nejdřív zúžit tabulku, aby se panel otevřel vedle ní, ne pod ní
+                userOverview.showCreate();
             });
 
-            userOverview.onDelete(user => {
-                console.info('[admin] smazat uživatele', user.id);
-                notify.warning('Mazání zatím není napojené na server – účet nebyl smazán.');
+            // Vytvoření uživatele: POST /users → po úspěchu ukázat jeho detail a označit ho v tabulce.
+            userOverview.onCreate(async newUser => {
+                userOverview.setBusy(true);
+                const result = await request('/users', { method: 'POST', body: newUser });
+                userOverview.setBusy(false);
+
+                if (!result.ok) {
+                    notify.error(`Uživatele se nepodařilo vytvořit. ${result.error.message}`);
+                    return; // formulář zůstane otevřený s vyplněnými hodnotami
+                }
+
+                notify.success(`Uživatel ${result.data.firstName} ${result.data.lastName} byl vytvořen.`);
+                userOverview.show(result.data);
+                userTable.select(result.data.id);
+                userTable.reload();
+            });
+
+            // Úprava uživatele: PUT /users/{id} → po úspěchu ukázat nová data a obnovit tabulku.
+            userOverview.onSave(async (user, changes) => {
+                userOverview.setBusy(true);
+                const result = await request(`/users/${encodeURIComponent(user.id)}`, { method: 'PUT', body: changes });
+                userOverview.setBusy(false);
+
+                if (!result.ok) {
+                    notify.error(`Uživatele se nepodařilo uložit. ${result.error.message}`);
+                    return; // formulář zůstane otevřený s vyplněnými hodnotami
+                }
+
+                notify.success(`Uživatel ${result.data.firstName} ${result.data.lastName} byl uložen.`);
+                userOverview.show(result.data); // přepne zpět do zobrazení s aktuálními daty
+                userTable.reload();
+            });
+
+            // Smazání uživatele: DELETE /users/{id} → zavřít detail a obnovit tabulku.
+            userOverview.onDelete(async user => {
+                userOverview.setBusy(true);
+                const result = await request(`/users/${encodeURIComponent(user.id)}`, { method: 'DELETE' });
+                userOverview.setBusy(false);
+
+                if (!result.ok) {
+                    notify.error(`Uživatele se nepodařilo smazat. ${result.error.message}`);
+                    return;
+                }
+
+                notify.success(`Uživatel ${user.firstName} ${user.lastName} byl smazán.`);
+                userOverview.hide();
+                userTable.reload();
             });
         })();
     </script>
