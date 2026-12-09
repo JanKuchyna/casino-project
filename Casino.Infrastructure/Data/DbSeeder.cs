@@ -8,7 +8,7 @@ namespace Casino.Infrastructure.Data;
 
 public static class DbSeeder
 {
-    public static async Task SeedAsync(IServiceProvider services)
+    public static async Task SeedAsync(IServiceProvider services, bool includeSampleUsers = false)
     {
         var context = services.GetRequiredService<CasinoDbContext>();
         await context.Database.MigrateAsync();
@@ -18,6 +18,11 @@ public static class DbSeeder
         await CreateUserAsync(userManager, "admin@casino.cz", "1234", "Adam", "Administrátor", new DateTime(1985, 1, 1), UserRole.Admin);
         await CreateUserAsync(userManager, "bookmaker@casino.cz", "1234", "Božena", "Sázková", new DateTime(1990, 5, 15), UserRole.Bookmaker);
         await CreateUserAsync(userManager, "customer@casino.cz", "1234", "Karel", "Zákazník", new DateTime(1995, 9, 30), UserRole.Customer);
+
+        if (includeSampleUsers)
+        {
+            await SampleUserSeeder.SeedAsync(context, userManager);
+        }
     }
 
     private static async Task CreateUserAsync(

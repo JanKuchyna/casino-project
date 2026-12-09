@@ -1,6 +1,7 @@
 // Komponenta UserOverview admin dashboardu (Views/Home/Dashboard/Admin/_UserOverview.cshtml).
-// Použití: userOverview.show({ name, email, login, role, roleBadge }), userOverview.hide(),
-// userOverview.onHide(callback) – zavolá se při zavření panelu (křížek, Esc).
+// Použití: userOverview.show(user) – user je položka z API /users/page ({ firstName, lastName, email,
+// role, isBlocked }), userOverview.hide(), userOverview.onHide(callback) – zavolá se při zavření panelu.
+// Vyžaduje ~/js/admin/userRoles.js.
 window.userOverview = (() => {
     const panel = document.getElementById('user-overview');
     if (!panel) return null;
@@ -8,17 +9,14 @@ window.userOverview = (() => {
     const field = name => panel.querySelector(`[data-field="${name}"]`);
     const hideListeners = [];
 
-    function initials(name) {
-        return name.split(' ').filter(Boolean).map(p => p[0]).join('').slice(0, 2).toUpperCase();
-    }
-
     function show(user) {
-        field('name').textContent = user.name;
+        field('name').textContent = `${user.firstName} ${user.lastName}`;
+        field('initials').textContent = `${user.firstName[0] ?? ''}${user.lastName[0] ?? ''}`.toUpperCase();
         field('email').textContent = user.email;
-        field('login').textContent = user.login;
         field('role').textContent = user.role;
-        field('role').className = 'badge ' + (user.roleBadge ?? 'text-bg-secondary');
-        field('initials').textContent = initials(user.name);
+        field('role').className = `badge ${userRoleBadge(user.role)}`;
+        field('status').textContent = user.isBlocked ? 'Blokován' : 'Aktivní';
+        field('status').className = `badge ${user.isBlocked ? 'text-bg-dark' : 'text-bg-success'}`;
         panel.classList.remove('d-none');
     }
 

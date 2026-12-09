@@ -1,28 +1,23 @@
 @using Casino.Domain.Enums
-@model IReadOnlyList<UserTableRowViewModel>
-@* Komponenta UserTable: tabulka uživatelů s filtry.
-   Výběr řádku obsluhuje skript ~/js/admin/userTable.js (window.userTable.onSelect / clearSelection). *@
+@* Komponenta UserTable: tabulka uživatelů s filtry a stránkováním.
+   Data načítá skript ~/js/admin/userTable.js z endpointu GET /users/page/{pageSize}/{pageNumber}
+   (UsersController). Názvy polí formuláře = názvy query parametrů endpointu. *@
 @{
-    string RoleBadge(UserRole role) => role switch
-    {
-        UserRole.Admin => "text-bg-danger",
-        UserRole.Bookmaker => "text-bg-warning",
-        _ => "text-bg-secondary"
-    };
+    var query = Context.Request.Query;
+    int[] pageSizes = [10, 20, 50, 100];
+    var pageSize = int.TryParse(query["pageSize"], out var size) && pageSizes.Contains(size) ? size : 20;
 }
 
-<div class="card">
+<div class="card" id="user-table" data-endpoint="/users/page">
     <div class="card-header d-flex justify-content-between align-items-center">
         <span class="fw-semibold">Uživatelé</span>
-        <span class="badge text-bg-light">@Model.Count</span>
+        <span class="badge text-bg-light" data-users-total>–</span>
     </div>
 
-    @* Filtry – zatím jen UI, nic nefiltrují. Formulář posílá GET parametry
-       (search, name, email, login, role), které později zpracuje aplikační vrstva. *@
     <form method="get" id="users-filter" class="card-body border-bottom" role="search">
         <div class="input-group">
             <span class="input-group-text" aria-hidden="true">&#128269;</span>
-            <input type="search" name="search" class="form-control" value="@Context.Request.Query["search"]"
+            <input type="search" name="globalFilter" class="form-control" value="@query["globalFilter"]"
                    placeholder="Hledat ve všech sloupcích…" aria-label="Globální vyhledávání" />
             <button type="submit" class="btn btn-primary">Hledat</button>
             <a href="?" class="btn btn-outline-secondary">Zrušit filtry</a>
@@ -35,49 +30,47 @@
                 <tr>
                     <th scope="col">Jméno</th>
                     <th scope="col">E-mail</th>
-                    <th scope="col">Login</th>
                     <th scope="col">Role</th>
                 </tr>
                 <tr>
                     <th>
                         <input type="search" name="name" form="users-filter" class="form-control form-control-sm"
-                               value="@Context.Request.Query["name"]" placeholder="Jméno" aria-label="Filtr jména" />
+                               value="@query["name"]" placeholder="Jméno" aria-label="Filtr jména" />
                     </th>
                     <th>
                         <input type="search" name="email" form="users-filter" class="form-control form-control-sm"
-                               value="@Context.Request.Query["email"]" placeholder="E-mail" aria-label="Filtr e-mailu" />
-                    </th>
-                    <th>
-                        <input type="search" name="login" form="users-filter" class="form-control form-control-sm"
-                               value="@Context.Request.Query["login"]" placeholder="Login" aria-label="Filtr loginu" />
+                               value="@query["email"]" placeholder="E-mail" aria-label="Filtr e-mailu" />
                     </th>
                     <th>
                         <select name="role" form="users-filter" class="form-select form-select-sm" aria-label="Filtr role">
                             <option value="">Všechny</option>
                             @foreach (var role in new[] { UserRole.Admin, UserRole.Bookmaker, UserRole.Customer })
                             {
-                                <option value="@role" selected="@(Context.Request.Query["role"] == role.ToString())">@role</option>
+                                <option value="@role" selected="@(query["role"] == role.ToString())">@role</option>
                             }
                         </select>
                     </th>
                 </tr>
             </thead>
-            <tbody>
-                @foreach (var user in Model)
-                {
-                    <tr role="button" tabindex="0"
-                        data-name="@user.Name"
-                        data-email="@user.Email"
-                        data-login="@user.Login"
-                        data-role="@user.Role"
-                        data-role-badge="@RoleBadge(user.Role)">
-                        <td>@user.Name</td>
-                        <td>@user.Email</td>
-                        <td><code>@user.Login</code></td>
-                        <td><span class="badge @RoleBadge(user.Role)">@user.Role</span></td>
-                    </tr>
-                }
+            <tbody aria-live="polite">
+                <tr><td colspan="3" class="text-center text-muted py-4">Načítám…</td></tr>
             </tbody>
         </table>
+    </div>
+
+    <div class="card-footer d-flex flex-wrap gap-2 justify-content-between align-items-center">
+        <span class="small text-muted" data-users-summary></span>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <label class="small text-muted" for="users-page-size">Na stránku</label>
+            <select id="users-page-size" name="pageSize" form="users-filter" class="form-select form-select-sm w-auto">
+                @foreach (var option in pageSizes)
+                {
+                    <option value="@option" selected="@(option == pageSize)">@option</option>
+                }
+            </select>
+            <nav aria-label="Stránkování uživatelů">
+                <ul class="pagination pagination-sm mb-0" data-users-pagination></ul>
+            </nav>
+        </div>
     </div>
 </div>

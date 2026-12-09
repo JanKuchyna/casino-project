@@ -3,6 +3,7 @@ using Casino.Infrastructure;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc.Authorization;
 using Casino.Infrastructure.Data;
+using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -21,13 +22,16 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
 builder.Services.AddControllersWithViews(options =>
 {
     options.Filters.Add(new AuthorizeFilter());
-});
+})
+    // Enumy (např. role) v JSON odpovědích jako text ("Admin"), ne jako číslo.
+    .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
 {
-    await DbSeeder.SeedAsync(scope.ServiceProvider);
+    // Vzoroví uživatelé (bookmakeři, zákazníci) jen pro vývoj.
+    await DbSeeder.SeedAsync(scope.ServiceProvider, includeSampleUsers: app.Environment.IsDevelopment());
 }
 
 if (!app.Environment.IsDevelopment())
