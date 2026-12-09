@@ -36,6 +36,18 @@
                 userTable.clearSelection();
                 setPanelOpen(false);
             });
+
+            // TODO: napojit na aplikační vrstvu přes request() (úprava a smazání uživatele),
+            // po úspěchu userOverview.showView() + userTable.reload(). Zatím jen UI.
+            userOverview.onSave((user, changes) => {
+                console.info('[admin] uložit uživatele', user.id, { ...changes, password: changes.password ? '***' : null });
+                notify.warning('Úpravy zatím nejsou napojené na server – nic se neuložilo.');
+            });
+
+            userOverview.onDelete(user => {
+                console.info('[admin] smazat uživatele', user.id);
+                notify.warning('Mazání zatím není napojené na server – účet nebyl smazán.');
+            });
         })();
     </script>
 }
