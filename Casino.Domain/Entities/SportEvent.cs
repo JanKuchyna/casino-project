@@ -11,7 +11,7 @@ public class SportEvent : IEntity
     public DateTime StartTime { get; set; }
     public bool IsActive { get; set; }
 
-    public EventResult? Result { get; set; }
+    public bool Result { get; set; }
 
     public ICollection<Odd> Odds { get; set; } = new List<Odd>();
 }
