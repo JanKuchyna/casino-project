@@ -1,0 +1,193 @@
+@model UserAdminViewModel
+@using Casino.Domain.Enums
+@* Boční panel vedle tabulky. Režim určuje UserAdminViewModel.Mode:
+     View   – detail vybraného uživatele (?selected={id})
+     Edit   – formulář úprav (?selected={id}&mode=Edit), POST /admin/users/{id}/edit, smazání POST /admin/users/{id}/delete
+     Create – formulář nového uživatele (?mode=Create), POST /admin/users/create
+   Formuláře se odesílají normálně (bez JS); chyby validace vykreslí server u polí. *@
+@{
+    var user = Model.Selected;
+    var mode = Model.Mode;
+    var isForm = mode is UserPanelMode.Edit or UserPanelMode.Create;
+    var title = mode switch
+    {
+        UserPanelMode.Create => "Nový uživatel",
+        UserPanelMode.Edit => "Úprava uživatele",
+        _ => "Detail uživatele"
+    };
+
+    // Zrušit: u úprav zpět na detail, u nového uživatele zavřít panel.
+    var cancelRoute = mode == UserPanelMode.Edit ? Model.RouteValues(selected: user!.Id) : Model.RouteValues();
+    var generalErrors = ViewData.ModelState[string.Empty]?.Errors;
+}
+
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span class="fw-semibold">@title</span>
+        <div class="d-flex align-items-center gap-2">
+            @if (mode == UserPanelMode.View && user!.Role != UserRole.Admin)
+            {
+                <a class="btn btn-sm btn-outline-primary" asp-controller="Users" asp-action="Index"
+                   asp-all-route-data="@Model.RouteValues(selected: user.Id, mode: UserPanelMode.Edit)">Upravit</a>
+            }
+            @if (isForm)
+            {
+                @* Tlačítko je mimo formulář, připojené atributem form="user-form". *@
+                <button type="submit" form="user-form" class="btn btn-sm btn-primary">
+                    @(mode == UserPanelMode.Create ? "Vytvořit" : "Uložit")
+                </button>
+                <a class="btn btn-sm btn-outline-secondary" asp-controller="Users" asp-action="Index"
+                   asp-all-route-data="@cancelRoute">Zrušit</a>
+            }
+            <a class="btn-close" aria-label="Zavřít" asp-controller="Users" asp-action="Index"
+               asp-all-route-data="@Model.RouteValues()"></a>
+        </div>
+    </div>
+
+    @if (mode == UserPanelMode.View)
+    {
+        <div class="card-body">
+            <div class="d-flex align-items-center gap-3 mb-3">
+                <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center fw-semibold"
+                     style="width: 48px; height: 48px;">
+                    @($"{user!.FirstName.FirstOrDefault()}{user.LastName.FirstOrDefault()}".ToUpper())
+                </div>
+                <div>
+                    <div class="fw-semibold">@user.FirstName @user.LastName</div>
+                    <span class="badge @UserAdminViewModel.RoleBadge(user.Role)">@user.Role</span>
+                </div>
+            </div>
+            <dl class="mb-0">
+                <dt class="small text-muted">E-mail</dt>
+                <dd>@user.Email</dd>
+                <dt class="small text-muted">Stav</dt>
+                <dd class="mb-0">
+                    <span class="badge @(user.IsBlocked ? "text-bg-dark" : "text-bg-success")">@(user.IsBlocked ? "Blokován" : "Aktivní")</span>
+                </dd>
+            </dl>
+            @if (user.Role == UserRole.Admin)
+            {
+                <p class="form-text mt-3 mb-0">Admin účet nelze upravovat.</p>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="card-body">
+            @if (generalErrors is { Count: > 0 })
+            {
+                <div class="alert alert-danger small" role="alert">
+                    @foreach (var error in generalErrors)
+                    {
+                        <div>@error.ErrorMessage</div>
+                    }
+                </div>
+            }
+
+            @if (mode == UserPanelMode.Create)
+            {
+                <form id="user-form" method="post" asp-controller="Users" asp-action="Create"
+                      asp-all-route-data="@Model.FormRouteValues()" novalidate>
+                    <div class="mb-3">
+                        <label asp-for="CreateForm.Role" class="form-label small"></label>
+                        <select asp-for="CreateForm.Role" class="form-select form-select-sm">
+                            <option value="Customer">Customer (zákazník)</option>
+                            <option value="Bookmaker">Bookmaker</option>
+                            <option value="Admin">Admin</option>
+                        </select>
+                        <span asp-validation-for="CreateForm.Role" class="text-danger small"></span>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-sm-6">
+                            <label asp-for="CreateForm.FirstName" class="form-label small"></label>
+                            <input asp-for="CreateForm.FirstName" class="form-control form-control-sm" autocomplete="off" />
+                            <span asp-validation-for="CreateForm.FirstName" class="text-danger small"></span>
+                        </div>
+                        <div class="col-sm-6">
+                            <label asp-for="CreateForm.LastName" class="form-label small"></label>
+                            <input asp-for="CreateForm.LastName" class="form-control form-control-sm" autocomplete="off" />
+                            <span asp-validation-for="CreateForm.LastName" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="CreateForm.Email" class="form-label small"></label>
+                        <input asp-for="CreateForm.Email" class="form-control form-control-sm" autocomplete="off" />
+                        <span asp-validation-for="CreateForm.Email" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="CreateForm.DateOfBirth" class="form-label small"></label>
+                        <input asp-for="CreateForm.DateOfBirth" class="form-control form-control-sm"
+                               max="@UserAdminViewModel.LatestAdultBirthDate" />
+                        <span asp-validation-for="CreateForm.DateOfBirth" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-2">
+                        <label asp-for="CreateForm.Password" class="form-label small"></label>
+                        <input asp-for="CreateForm.Password" class="form-control form-control-sm" autocomplete="new-password" />
+                        <span asp-validation-for="CreateForm.Password" class="text-danger small"></span>
+                    </div>
+                    <div class="mb-1">
+                        <label asp-for="CreateForm.PasswordConfirm" class="form-label small"></label>
+                        <input asp-for="CreateForm.PasswordConfirm" class="form-control form-control-sm" autocomplete="new-password" />
+                        <span asp-validation-for="CreateForm.PasswordConfirm" class="text-danger small"></span>
+                    </div>
+                </form>
+            }
+            else
+            {
+                <form id="user-form" method="post" asp-controller="Users" asp-action="Edit"
+                      asp-all-route-data="@Model.FormRouteValues(user!.Id)" novalidate>
+                    <div class="row g-2 mb-3">
+                        <div class="col-sm-6">
+                            <label asp-for="EditForm.FirstName" class="form-label small"></label>
+                            <input asp-for="EditForm.FirstName" class="form-control form-control-sm" autocomplete="off" />
+                            <span asp-validation-for="EditForm.FirstName" class="text-danger small"></span>
+                        </div>
+                        <div class="col-sm-6">
+                            <label asp-for="EditForm.LastName" class="form-label small"></label>
+                            <input asp-for="EditForm.LastName" class="form-control form-control-sm" autocomplete="off" />
+                            <span asp-validation-for="EditForm.LastName" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="EditForm.Email" class="form-label small"></label>
+                        <input asp-for="EditForm.Email" class="form-control form-control-sm" autocomplete="off" />
+                        <span asp-validation-for="EditForm.Email" class="text-danger small"></span>
+                    </div>
+
+                    <div class="form-check form-switch mb-1">
+                        <input asp-for="EditForm.IsBlocked" class="form-check-input" role="switch" />
+                        <label asp-for="EditForm.IsBlocked" class="form-check-label"></label>
+                    </div>
+                </form>
+
+                @* Smazání je dvoukrokové: „Smazat účet“ je odkaz na ?confirmDelete=true, teprve potvrzení posílá POST. *@
+                <hr />
+                <div class="small fw-semibold text-danger mb-2">Smazání účtu</div>
+                @if (Model.ConfirmDelete)
+                {
+                    <div class="alert alert-danger small mb-0" role="alert">
+                        <p class="mb-2">Opravdu smazat účet <strong>@user.FirstName @user.LastName</strong>? Tuto akci nelze vrátit.</p>
+                        <div class="d-flex gap-2">
+                            <form method="post" asp-controller="Users" asp-action="Delete"
+                                  asp-all-route-data="@Model.FormRouteValues(user.Id)">
+                                <button type="submit" class="btn btn-sm btn-danger">Ano, smazat</button>
+                            </form>
+                            <a class="btn btn-sm btn-outline-secondary" asp-controller="Users" asp-action="Index"
+                               asp-all-route-data="@Model.RouteValues(selected: user.Id, mode: UserPanelMode.Edit)">Ne</a>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <a class="btn btn-sm btn-outline-danger" asp-controller="Users" asp-action="Index"
+                       asp-all-route-data="@Model.RouteValues(selected: user.Id, mode: UserPanelMode.Edit, confirmDelete: true)">Smazat účet</a>
+                }
+            }
+        </div>
+    }
+</div>

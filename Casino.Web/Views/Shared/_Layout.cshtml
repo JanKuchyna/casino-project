@@ -1,12 +1,9 @@
-@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
 <!DOCTYPE html>
 <html lang="cs">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - Casino</title>
-    @* Antiforgery token pro JS požadavky (PUT/DELETE…), čte ho wwwroot/js/shared/request.js. *@
-    <meta name="csrf-token" content="@Antiforgery.GetAndStoreTokens(Context).RequestToken" />
     <script type="importmap"></script>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
@@ -30,7 +27,7 @@
                         {
                             <li class="nav-item d-flex align-items-center gap-2">
                                 <span class="text-muted">@User.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value</span>
-                                <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
+                                <form asp-area="" asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
                                     <button type="submit" class="btn btn-outline-secondary btn-sm">Odhlásit se</button>
                                 </form>
                             </li>
@@ -51,6 +48,21 @@
     </header>
     <div class="container">
         <main role="main" class="pb-3">
+            @* Hlášky po přesměrování (TempData, viz Models/FlashMessage.cs), např. „Uživatel byl uložen.“ *@
+            @if (TempData[FlashMessage.Success] is string successMessage)
+            {
+                <div class="alert alert-success alert-dismissible fade show" role="status">
+                    @successMessage
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Zavřít"></button>
+                </div>
+            }
+            @if (TempData[FlashMessage.Error] is string errorMessage)
+            {
+                <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                    @errorMessage
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Zavřít"></button>
+                </div>
+            }
             @RenderBody()
         </main>
     </div>
@@ -62,8 +74,6 @@
     </footer>
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="~/js/shared/request.js" asp-append-version="true"></script>
-    <script src="~/js/shared/notify.js" asp-append-version="true"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>

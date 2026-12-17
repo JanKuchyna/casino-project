@@ -1,0 +1,28 @@
+@model UserAdminViewModel
+@* Admin dashboard (Area Admin, UsersController.Index, /admin/users): tabulka uživatelů, vedle ní boční panel
+   s detailem / formulářem, pokud je otevřený (?selected=… nebo ?mode=Create). *@
+@{
+    ViewData["Title"] = "Admin panel";
+    var panelOpen = Model.Mode != UserPanelMode.None;
+}
+
+<h1 class="h3 mb-3">Admin panel</h1>
+<p class="text-muted">Přihlášen jako @User.Identity?.Name</p>
+
+<div class="row g-3 align-items-start">
+    <div class="col-12 @(panelOpen ? "col-lg-8" : null)">
+        <partial name="_UserTable" model="Model" />
+    </div>
+
+    @if (panelOpen)
+    {
+        <div class="col-12 col-lg-4">
+            <partial name="_UserOverview" model="Model" />
+        </div>
+    }
+</div>
+
+@section Scripts {
+    @* Klientská validace formulářů v panelu (jQuery Unobtrusive + [MinimumAge]). Server validuje vždy znovu. *@
+    <partial name="_ValidationScriptsPartial" />
+}

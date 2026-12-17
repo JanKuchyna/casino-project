@@ -4,7 +4,7 @@ using Casino.Domain.Models;
 
 namespace Casino.Application.Users;
 
-// Úprava uživatele adminem: jméno, e-mail, blokace, nové heslo.
+// Úprava uživatele adminem: jméno, e-mail, blokace (heslo ne – admin nesmí měnit hash hesla).
 public class UpdateUserUseCase : IUpdateUserUseCase
 {
     private readonly IUserReader _userReader;
@@ -34,8 +34,7 @@ public class UpdateUserUseCase : IUpdateUserUseCase
         {
             FirstName = update.FirstName.Trim(),
             LastName = update.LastName.Trim(),
-            Email = update.Email.Trim(),
-            NewPassword = string.IsNullOrEmpty(update.NewPassword) ? null : update.NewPassword
+            Email = update.Email.Trim()
         };
 
         var errors = new List<string>();

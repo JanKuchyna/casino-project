@@ -1,4 +1,6 @@
 using System.ComponentModel.DataAnnotations;
+using Casino.Application.Common;
+using Casino.Web.Validation;
 
 namespace Casino.Web.Models;
 
@@ -20,6 +22,7 @@ public class RegisterViewModel
     public string Email { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Zadejte datum narození.")]
+    [MinimumAge(AgePolicy.MinimumAge, ErrorMessage = "Registrace je povolena až od {1} let.")]
     [DataType(DataType.Date)]
     [Display(Name = "Datum narození")]
     public DateTime? DateOfBirth { get; set; }

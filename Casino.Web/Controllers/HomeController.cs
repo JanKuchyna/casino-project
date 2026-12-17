@@ -8,12 +8,12 @@ namespace Casino.Web.Controllers;
 
 public class HomeController : Controller
 {
-    // Hlavní obrazovka: stejná URL (/), ale jiný obsah podle role přihlášeného uživatele.
+    // Hlavní obrazovka podle role přihlášeného uživatele. Admin panel je v Area „Admin“ (/admin/users).
     public IActionResult Index()
     {
         if (User.IsInRole(nameof(UserRole.Admin)))
         {
-            return View("Dashboard/Admin/Admin");
+            return RedirectToAction("Index", "Users", new { area = "Admin" });
         }
 
         if (User.IsInRole(nameof(UserRole.Bookmaker)))

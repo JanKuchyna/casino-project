@@ -41,22 +41,6 @@ public class UserEditor : IUserEditor
             return Failure(result);
         }
 
-        if (update.NewPassword is not null)
-        {
-            // Bez tokenu pro reset hesla (Identity tu nemá token providery): odebrat staré + přidat nové.
-            // AddPasswordAsync zvaliduje heslo podle pravidel z AddIdentityCore.
-            result = await _userManager.RemovePasswordAsync(user);
-            if (result.Succeeded)
-            {
-                result = await _userManager.AddPasswordAsync(user, update.NewPassword);
-            }
-
-            if (!result.Succeeded)
-            {
-                return Failure(result);
-            }
-        }
-
         await transaction.CommitAsync(cancellationToken);
 
         return UserOperationResult.Success(
