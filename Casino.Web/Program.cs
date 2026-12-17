@@ -1,9 +1,11 @@
 using Casino.Application;
 using Casino.Infrastructure;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.Mvc.Authorization;
 using Casino.Infrastructure.Data;
 using Casino.Web.Filters;
+using System.Globalization;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -41,6 +43,16 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
+// Desetinná tečka (1.85) z <input type="number"> se bude parsovat správně i na českých Windows.
+var defaultCulture = CultureInfo.InvariantCulture;
+app.UseRequestLocalization(new RequestLocalizationOptions
+{
+    DefaultRequestCulture = new RequestCulture(defaultCulture),
+    SupportedCultures = new List<CultureInfo> { defaultCulture },
+    SupportedUICultures = new List<CultureInfo> { defaultCulture }
+});
+
 app.UseRouting();
 
 app.UseAuthentication();

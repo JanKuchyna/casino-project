@@ -5,17 +5,6 @@ using Casino.Domain.Interfaces;
 
 namespace Casino.Application.Tickets;
 
-public interface IPlaceTicketUseCase
-{
-    Task<OperationResult<Ticket>> PlaceAsync(string userId, IReadOnlyCollection<int> oddIds, decimal stake, CancellationToken cancellationToken = default);
-}
-
-public interface IGetTicketsUseCase
-{
-    Task<IReadOnlyList<Ticket>> GetUserTicketsAsync(string userId, CancellationToken cancellationToken = default);
-    Task<IReadOnlyList<Ticket>> GetBookmakerTicketsAsync(string bookmakerId, CancellationToken cancellationToken = default);
-}
-
 public class PlaceTicketUseCase : IPlaceTicketUseCase
 {
     private readonly IOddRepository _oddRepository;
@@ -68,7 +57,7 @@ public class PlaceTicketUseCase : IPlaceTicketUseCase
                 return OperationResult<Ticket>.Failure("Na jeden tiket nelze vsadit více příležitostí ze stejného zápasu.");
 
             var sportEvent = await _sportEventRepository.GetByIdAsync(odd.SportEventId, cancellationToken);
-            if (sportEvent is null || !sportEvent.IsActive)
+            if (sportEvent is null || !sportEvent.IsActive || sportEvent.Result is not null)
                 return OperationResult<Ticket>.Failure($"Na událost '{sportEvent?.Name ?? "?"}' již nelze sázet.");
 
             primaryBookmakerId ??= sportEvent.BookmakerId;
@@ -114,20 +103,4 @@ public class PlaceTicketUseCase : IPlaceTicketUseCase
 
         return OperationResult<Ticket>.Success(ticket);
     }
-}
-
-public class GetTicketsUseCase : IGetTicketsUseCase
-{
-    private readonly ITicketRepository _ticketRepository;
-
-    public GetTicketsUseCase(ITicketRepository ticketRepository)
-    {
-        _ticketRepository = ticketRepository;
-    }
-
-    public Task<IReadOnlyList<Ticket>> GetUserTicketsAsync(string userId, CancellationToken cancellationToken = default)
-        => _ticketRepository.GetByUserAsync(userId, cancellationToken);
-
-    public Task<IReadOnlyList<Ticket>> GetBookmakerTicketsAsync(string bookmakerId, CancellationToken cancellationToken = default)
-        => _ticketRepository.GetByBookmakerAsync(bookmakerId, cancellationToken);
 }

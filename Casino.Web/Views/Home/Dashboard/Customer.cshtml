@@ -1,12 +1,222 @@
+@using Casino.Domain.Enums
+@model CustomerDashboardViewModel
 @{
-    ViewData["Title"] = "Customer panel";
+    ViewData["Title"] = "Sázkařský panel";
 }
 
-<h1 class="h3 mb-3">Customer panel</h1>
-<p class="text-muted">Přihlášen jako @User.Identity?.Name</p>
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h1 class="h3 mb-0">Vítejte, @User.Identity?.Name</h1>
+        <p class="text-muted mb-0">Aktuální zůstatek: <strong class="text-success fs-5">@Model.Wallet.Balance.ToString("N2") Kč</strong></p>
+    </div>
+</div>
 
-<div class="card">
-    <div class="card-body">
-        Placeholder: peněženka, sázení tiketů, kasinové hry.
+@if (TempData["Success"] is string successMsg)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        @successMsg
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+@if (TempData["Error"] is string errorMsg)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        @errorMsg
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+<div class="row g-4">
+    <!-- Levý sloupec: Nabídka zápasů, kasino hry a tikety -->
+    <div class="col-lg-8">
+        <div class="card shadow-sm mb-4">
+            <div class="card-header fw-semibold">Aktuální kurzová nabídka (vyberte tipy na tiket)</div>
+            <div class="card-body">
+                @if (Model.ActiveEvents.Count == 0)
+                {
+                    <p class="text-muted mb-0">Momentálně nejsou vypsány žádné aktivní události.</p>
+                }
+                else
+                {
+                    <form asp-controller="Customer" asp-action="PlaceTicket" method="post">
+                        @foreach (var ev in Model.ActiveEvents)
+                        {
+                            var latestOdds = ev.Odds
+                                .GroupBy(o => o.BetType)
+                                .ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.Id).First());
+
+                            <div class="border rounded p-3 mb-3">
+                                <div class="d-flex justify-content-between mb-2">
+                                    <strong>@ev.Name</strong>
+                                    <span class="small text-muted">Od: @ev.StartTime.ToLocalTime().ToString("dd.MM. HH:mm")</span>
+                                </div>
+                                <div class="row g-2">
+                                    @foreach (var bt in new[] { BetType.Home, BetType.Draw, BetType.Away })
+                                    {
+                                        if (latestOdds.TryGetValue(bt, out var odd))
+                                        {
+                                            var label = bt switch { BetType.Home => "1", BetType.Draw => "0", _ => "2" };
+                                            <div class="col-4">
+                                                <input type="checkbox" class="btn-check" name="oddIds" value="@odd.Id" id="odd-@odd.Id" autocomplete="off">
+                                                <label class="btn btn-outline-primary w-100" for="odd-@odd.Id">
+                                                    @label — <strong>@odd.Value.ToString("0.00")</strong>
+                                                </label>
+                                            </div>
+                                        }
+                                    }
+                                </div>
+                            </div>
+                        }
+
+                        <div class="row g-2 align-items-end border-top pt-3">
+                            <div class="col-sm-6">
+                                <label class="form-label small fw-semibold">Vklad na tiket (Kč)</label>
+                                <input type="number" name="stake" step="1" min="1" value="100" class="form-control" required />
+                            </div>
+                            <div class="col-sm-6">
+                                <button type="submit" class="btn btn-success w-100">Vsadit tiket</button>
+                            </div>
+                        </div>
+                    </form>
+                }
+            </div>
+        </div>
+
+        <!-- Kasino hry -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-header fw-semibold">Kasino hry</div>
+            <div class="card-body">
+                @if (Model.CasinoGames.Count == 0)
+                {
+                    <p class="text-muted mb-0">V kasinu zatím nejsou dostupné žádné hry (administrátor je může přidat v Admin sekci).</p>
+                }
+                else
+                {
+                    <div class="row g-3">
+                        @foreach (var game in Model.CasinoGames)
+                        {
+                            var multiplier = game.WinRate > 0 ? Math.Max(1.20m, Math.Round(95m / game.WinRate, 2)) : 2.0m;
+                            <div class="col-md-6">
+                                <div class="border rounded p-3 h-100 d-flex flex-column justify-content-between bg-light">
+                                    <div>
+                                        <div class="d-flex justify-content-between align-items-center mb-1">
+                                            <strong class="fs-5">@game.Name</strong>
+                                            <span class="badge bg-info text-dark">Šance @game.WinRate.ToString("0.#") %</span>
+                                        </div>
+                                        <p class="small text-muted mb-2">@game.Description</p>
+                                        <div class="small mb-3">Výplatní násobek: <strong>@multiplier.ToString("0.00")×</strong></div>
+                                    </div>
+
+                                    <form asp-controller="Customer" asp-action="PlayCasino" method="post" class="input-group input-group-sm">
+                                        <input type="hidden" name="gameId" value="@game.Id" />
+                                        <input type="number" name="stake" min="1" step="1" value="50" class="form-control" placeholder="Sázka (Kč)" required />
+                                        <button type="submit" class="btn btn-warning fw-semibold">Hrát</button>
+                                    </form>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- Moje tikety -->
+        <div class="card shadow-sm">
+            <div class="card-header fw-semibold">Moje tikety (@Model.MyTickets.Count)</div>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>#</th>
+                            <th>Zápasy a tipy</th>
+                            <th>Celkový kurz</th>
+                            <th>Vklad</th>
+                            <th>Možná výhra</th>
+                            <th>Stav</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.MyTickets.Count == 0)
+                        {
+                            <tr><td colspan="6" class="text-center text-muted py-3">Zatím nemáte žádné podané tikety.</td></tr>
+                        }
+                        @foreach (var ticket in Model.MyTickets)
+                        {
+                            var totalOdd = ticket.Items.Aggregate(1.0m, (acc, i) => acc * i.OddSnapshot);
+                            var potentialWin = Math.Round(ticket.Stake * totalOdd, 2);
+                            var badge = ticket.Status switch
+                            {
+                                TicketStatus.Won => "bg-success",
+                                TicketStatus.Lost => "bg-danger",
+                                _ => "bg-warning text-dark"
+                            };
+
+                            <tr>
+                                <td>#@ticket.Id</td>
+                                <td>
+                                    @foreach (var item in ticket.Items)
+                                    {
+                                        <div class="small">
+                                            @item.Odd.SportEvent.Name: <strong>@item.Odd.BetType</strong> (@@ @item.OddSnapshot.ToString("0.00"))
+                                        </div>
+                                    }
+                                </td>
+                                <td>@totalOdd.ToString("0.00")</td>
+                                <td>@ticket.Stake.ToString("N2") Kč</td>
+                                <td>@potentialWin.ToString("N2") Kč</td>
+                                <td><span class="badge @badge">@ticket.Status</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pravý sloupec: Peněženka a transakce -->
+    <div class="col-lg-4">
+        <div class="card shadow-sm mb-4">
+            <div class="card-header fw-semibold">Virtuální peněženka</div>
+            <div class="card-body">
+                <div class="fs-4 fw-bold text-success mb-3">@Model.Wallet.Balance.ToString("N2") Kč</div>
+
+                <form asp-controller="Customer" asp-action="Deposit" method="post" class="mb-3">
+                    <label class="form-label small">Vložit peníze (Kč)</label>
+                    <div class="input-group">
+                        <input type="number" name="amount" min="1" step="1" placeholder="500" class="form-control" required />
+                        <button type="submit" class="btn btn-primary">Vložit</button>
+                    </div>
+                </form>
+
+                <form asp-controller="Customer" asp-action="Withdraw" method="post">
+                    <label class="form-label small">Vybrat peníze (Kč)</label>
+                    <div class="input-group">
+                        <input type="number" name="amount" min="1" step="1" placeholder="200" class="form-control" required />
+                        <button type="submit" class="btn btn-outline-secondary">Vybrat</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-header fw-semibold">Historie transakcí</div>
+            <ul class="list-group list-group-flush small">
+                @if (Model.Wallet.Transactions.Count == 0)
+                {
+                    <li class="list-group-item text-muted">Žádné transakce.</li>
+                }
+                @foreach (var tx in Model.Wallet.Transactions.Take(10))
+                {
+                    var color = tx.Amount >= 0 ? "text-success" : "text-danger";
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="fw-semibold">@tx.TransactionType</div>
+                            <div class="text-muted" style="font-size: 0.75rem;">@tx.Date.ToLocalTime().ToString("dd.MM. HH:mm")</div>
+                        </div>
+                        <span class="fw-bold @color">@(tx.Amount >= 0 ? "+" : "")@tx.Amount.ToString("N2") Kč</span>
+                    </li>
+                }
+            </ul>
+        </div>
     </div>
 </div>

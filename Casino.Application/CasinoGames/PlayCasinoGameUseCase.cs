@@ -5,31 +5,6 @@ using Casino.Domain.Interfaces;
 
 namespace Casino.Application.CasinoGames;
 
-public record CasinoPlayResultDto(bool IsWin, decimal Payout, decimal NewBalance, string GameName);
-
-public interface IGetCasinoGamesUseCase
-{
-    Task<IReadOnlyList<CasinoGame>> GetAllAsync(CancellationToken cancellationToken = default);
-}
-
-public interface IPlayCasinoGameUseCase
-{
-    Task<OperationResult<CasinoPlayResultDto>> PlayAsync(string userId, int gameId, decimal stake, CancellationToken cancellationToken = default);
-}
-
-public class GetCasinoGamesUseCase : IGetCasinoGamesUseCase
-{
-    private readonly ICasinoGameRepository _gameRepository;
-
-    public GetCasinoGamesUseCase(ICasinoGameRepository gameRepository)
-    {
-        _gameRepository = gameRepository;
-    }
-
-    public Task<IReadOnlyList<CasinoGame>> GetAllAsync(CancellationToken cancellationToken = default)
-        => _gameRepository.GetAllAsync(cancellationToken);
-}
-
 public class PlayCasinoGameUseCase : IPlayCasinoGameUseCase
 {
     private readonly ICasinoGameRepository _gameRepository;

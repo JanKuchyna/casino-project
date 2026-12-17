@@ -17,7 +17,7 @@ namespace Casino.Infrastructure.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -279,17 +279,12 @@ namespace Casino.Infrastructure.Migrations
                         new
                         {
                             Id = 0,
-                            Name = "HomeWin"
+                            Name = "Success"
                         },
                         new
                         {
                             Id = 1,
-                            Name = "Draw"
-                        },
-                        new
-                        {
-                            Id = 2,
-                            Name = "AwayWin"
+                            Name = "Lose"
                         });
                 });
 
