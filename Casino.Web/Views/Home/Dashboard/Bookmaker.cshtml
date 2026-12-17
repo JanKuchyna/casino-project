@@ -1,12 +1,173 @@
+@using Casino.Domain.Enums
+@model BookmakerDashboardViewModel
 @{
     ViewData["Title"] = "Bookmaker panel";
 }
 
-<h1 class="h3 mb-3">Bookmaker panel</h1>
-<p class="text-muted">Přihlášen jako @User.Identity?.Name</p>
-
-<div class="card">
-    <div class="card-body">
-        Placeholder: správa sportovních událostí, kurzů a vyhodnocení tiketů.
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h1 class="h3 mb-0">Bookmaker panel</h1>
+        <p class="text-muted mb-0">Přihlášen jako @User.Identity?.Name</p>
     </div>
+</div>
+
+@if (TempData["Success"] is string successMsg)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        @successMsg
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+@if (TempData["Error"] is string errorMsg)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        @errorMsg
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+<!-- Vytvoření nové události -->
+<div class="card shadow-sm mb-4">
+    <div class="card-header fw-semibold">Nová sportovní událost</div>
+    <div class="card-body">
+        <form asp-controller="Bookmaker" asp-action="CreateEvent" method="post" class="row g-2">
+            <div class="col-md-9">
+                <input type="text" name="name" class="form-control" placeholder="Název události (např. Slavia Praha vs Sparta Praha)" required maxlength="200" />
+            </div>
+            <div class="col-md-3">
+                <button type="submit" class="btn btn-primary w-100">+ Vytvořit kartu události</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Karty událostí -->
+<div class="row g-3">
+    @if (Model.Events.Count == 0)
+    {
+        <div class="col-12">
+            <div class="alert alert-info">Zatím jste nevytvořil žádné sportovní události.</div>
+        </div>
+    }
+
+    @foreach (var ev in Model.Events)
+    {
+        var latestOdds = ev.Odds
+            .GroupBy(o => o.BetType)
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.Id).First());
+
+        var statusBadge = ev.Result is not null
+            ? ("bg-secondary", $"Vyhodnoceno: {ev.Result}")
+            : ev.IsActive
+                ? ("bg-success", "Aktivní (lze sázet)")
+                : ("bg-warning text-dark", "Pozastaveno / Neaktivní");
+
+        <div class="col-12 col-lg-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span class="fw-bold">@ev.Name</span>
+                    <span class="badge @statusBadge.Item1">@statusBadge.Item2</span>
+                </div>
+
+                <div class="card-body">
+                    <div class="small text-muted mb-3">
+                        Start / Aktivace: <strong>@ev.StartTime.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</strong>
+                    </div>
+
+                    <!-- Aktuální kurzy -->
+                    <div class="row g-2 text-center mb-3">
+                        @foreach (var bt in new[] { BetType.Home, BetType.Draw, BetType.Away })
+                        {
+                            var label = bt switch { BetType.Home => "1 (Domácí)", BetType.Draw => "0 (Remíza)", _ => "2 (Hosté)" };
+                            <div class="col-4">
+                                <div class="border rounded p-2 bg-light">
+                                    <div class="small text-muted">@label</div>
+                                    <div class="fs-5 fw-bold">
+                                        @(latestOdds.TryGetValue(bt, out var odd) ? odd.Value.ToString("0.00") : "—")
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+
+                    <!-- Historie změn kurzů -->
+                    @if (ev.Odds.Count > 0)
+                    {
+                        <details class="mb-3">
+                            <summary class="small text-primary" style="cursor:pointer;">
+                                Historie vypsaných a změněných kurzů (@ev.Odds.Count záznamů)
+                            </summary>
+                            <ul class="list-group list-group-flush small mt-2 border rounded">
+                                @foreach (var hist in ev.Odds.OrderByDescending(o => o.Id))
+                                {
+                                    <li class="list-group-item d-flex justify-content-between py-1">
+                                        <span>#@hist.Id – @hist.BetType</span>
+                                        <strong>@hist.Value.ToString("0.00")</strong>
+                                    </li>
+                                }
+                            </ul>
+                        </details>
+                    }
+
+                    @if (ev.Result is null)
+                    {
+                        <!-- Formulář pro přidání / změnu kurzu -->
+                        <form asp-controller="Bookmaker" asp-action="SetOdd" asp-route-id="@ev.Id" method="post" class="row g-2 mb-3">
+                            <div class="col-5">
+                                <select name="betType" class="form-select form-select-sm">
+                                    <option value="@BetType.Home">1 - Domácí</option>
+                                    <option value="@BetType.Draw">0 - Remíza</option>
+                                    <option value="@BetType.Away">2 - Hosté</option>
+                                </select>
+                            </div>
+                            <div class="col-4">
+                                <input type="number" name="value" step="0.01" min="1.01" class="form-control form-control-sm" placeholder="Kurz (1.85)" required />
+                            </div>
+                            <div class="col-3">
+                                <button type="submit" class="btn btn-sm btn-outline-primary w-100">Uložit kurz</button>
+                            </div>
+                        </form>
+
+                        <!-- Vyhodnocení vítěze -->
+                        <form asp-controller="Bookmaker" asp-action="SettleEvent" asp-route-id="@ev.Id" method="post" class="row g-2 border-top pt-3">
+                            <div class="col-7">
+                                <select name="resultValue" class="form-select form-select-sm">
+                                    <option value="@EventResult.Success">Úspěch (Success – tip 1 vyhrává)</option>
+                                    <option value="@EventResult.Lose">Neúspěch (Lose – tip 1 prohrává)</option>
+                                </select>
+                            </div>
+                            <div class="col-5">
+                                <button type="submit" class="btn btn-sm btn-dark w-100">Vyhodnotit zápas</button>
+                            </div>
+                        </form>
+                    }
+                </div>
+
+                @if (ev.Result is null)
+                {
+                    <div class="card-footer d-flex justify-content-between">
+                        @if (!ev.IsActive)
+                        {
+                            <form asp-controller="Bookmaker" asp-action="ToggleActive" asp-route-id="@ev.Id" method="post">
+                                <input type="hidden" name="isActive" value="true" />
+                                <button type="submit" class="btn btn-sm btn-success">Zaktivovat</button>
+                            </form>
+                        }
+                        else
+                        {
+                            <form asp-controller="Bookmaker" asp-action="ToggleActive" asp-route-id="@ev.Id" method="post">
+                                <input type="hidden" name="isActive" value="false" />
+                                <button type="submit" class="btn btn-sm btn-warning">Pozastavit</button>
+                            </form>
+                        }
+
+                        <form asp-controller="Bookmaker" asp-action="DeleteEvent" asp-route-id="@ev.Id" method="post"
+                              onsubmit="return confirm('Opravdu smazat tuto událost?');">
+                            <button type="submit" class="btn btn-sm btn-outline-danger">Smazat</button>
+                        </form>
+                    </div>
+                }
+            </div>
+        </div>
+    }
 </div>
